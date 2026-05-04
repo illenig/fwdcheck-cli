@@ -1,0 +1,19 @@
+{
+  "name": "fwdcheck-cli",
+  "version": "0.1.0",
+  "description": "TCP port-forward checker with round-trip timing.",
+  "type": "module",
+  "bin": {
+    "fwdcheck": "./src/cli.ts"
+  },
+  "scripts": {
+    "start": "node --experimental-strip-types src/cli.ts",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "check": "node --experimental-strip-types --check src/check.ts && node --experimental-strip-types --check src/cli.ts"
+  },
+  "author": "Ren Ng",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  }
+}
