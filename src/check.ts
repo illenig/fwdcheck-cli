@@ -1,6 +1,13 @@
+import { createConnection } from 'node:net';
+import { performance } from 'node:perf_hooks';
+
 export interface Endpoint {
   host: string;
   port: number;
+}
+
+export interface CheckOptions {
+  timeoutMs: number;
 }
 
 export interface CheckResult {
@@ -104,4 +111,42 @@ export function formatResult(result: CheckResult, asJson: boolean): string {
     return `ok ${target} rtt=${rtt}ms`;
   }
   return `fail ${target} error=${result.error ?? 'unknown'}`;
+}
+
+export function checkForward(endpoint: Endpoint, options: CheckOptions): Promise<CheckResult> {
+  return new Promise((resolve) => {
+    const started = performance.now();
+    let settled = false;
+    let timedOut = false;
+    const socket = createConnection({ host: endpoint.host, port: endpoint.port });
+
+    const finish = (ok: boolean, error: string | null): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      const rttMs = ok ? Math.round((performance.now() - started) * 100) / 100 : null;
+      socket.destroy();
+      resolve({ endpoint, ok, rttMs, error, timedOut });
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) {
+        return;
+      }
+      timedOut = true;
+      finish(false, `timeout after ${options.timeoutMs}ms`);
+    }, options.timeoutMs);
+
+    socket.once('connect', () => finish(true, null));
+    socket.once('error', (error: Error) => {
+      finish(false, error.message);
+    });
+    socket.once('close', () => {
+      if (!settled) {
+        finish(false, timedOut ? `timeout after ${options.timeoutMs}ms` : 'connection closed before connect');
+      }
+    });
+  });
 }
